@@ -34,14 +34,24 @@ class _MyHomePageState extends State<MyHomePage> {
         ],
 
       ),
+
+
       body: Center(
         child: Column(
           mainAxisAlignment: .center,
           children: [
             const Text('Text'),
+            ElevatedButton(
+              onPressed: () {
+                Navigator.pushNamed(context, '/static_data');
+              },
+              child: const Text('View Static Room Bookings')
+            )
           ],
         ),
       ),
+
+
     );
   }
 }

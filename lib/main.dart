@@ -1,4 +1,5 @@
 import 'package:assessment/home_screen.dart';
+import 'package:assessment/static_data.dart';
 import 'package:flutter/material.dart';
 import 'package:assessment/auth/auth_gate.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -82,12 +83,12 @@ class _MyAppState extends State<MyApp> {
           title: 'Settings',
           themeMode: _themeMode,
           onThemeChanged: _changeTheme,
-          ),
+        ),
+        '/static_data': (context) => StaticData(title: 'Static Room Bookings',),
+
         // unnecessary because of AuthGate
         // '/login': (context) => LoginScreen(title: 'Login'),
         // '/profile':(context) => ProfileScreen(title: 'Profile'),
-
-        // '/static_data': (context) => StaticDataScreen()
       },
     );
   }
