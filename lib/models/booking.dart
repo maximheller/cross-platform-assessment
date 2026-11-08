@@ -22,4 +22,19 @@ class Booking {
     required this.lecturer,
     required this.studentGroup,
   });
+
+  factory Booking.fromJson(Map<String, dynamic> json) {
+    return Booking(
+      id: json['id'],
+      date: json['date'],
+      dayOfWeek: json['day_of_week'],
+      room: json['room'],
+      period: json['period'],
+      startTime: json['start_time'],
+      endTime: json['end_time'],
+      subject: json['subject'],
+      lecturer: json['lecturer'],
+      studentGroup: json['student_group'],
+    );
+  }
 }

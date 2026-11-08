@@ -1,3 +1,4 @@
+import 'package:assessment/api_bookings.dart';
 import 'package:assessment/home_screen.dart';
 import 'package:assessment/static_data.dart';
 import 'package:flutter/material.dart';
@@ -85,6 +86,7 @@ class _MyAppState extends State<MyApp> {
           onThemeChanged: _changeTheme,
         ),
         '/static_data': (context) => StaticData(title: 'Static Room Bookings',),
+        '/api_bookings': (context) => ApiBookingsScreen(title: 'API Room Bookings')
 
         // unnecessary because of AuthGate
         // '/login': (context) => LoginScreen(title: 'Login'),

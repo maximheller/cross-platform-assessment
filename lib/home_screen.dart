@@ -46,6 +46,12 @@ class _MyHomePageState extends State<MyHomePage> {
                 Navigator.pushNamed(context, '/static_data');
               },
               child: const Text('View Static Room Bookings')
+            ),
+            ElevatedButton(
+              onPressed: () {
+                Navigator.pushNamed(context, '/api_bookings');
+              },
+              child: const Text('View API Room Bookings')
             )
           ],
         ),
