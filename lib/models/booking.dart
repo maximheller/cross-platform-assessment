@@ -37,4 +37,19 @@ class Booking {
       studentGroup: json['student_group'],
     );
   }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'date': date,
+      'day_of_week': dayOfWeek,
+      'room': room,
+      'period': period,
+      'start_time': startTime,
+      'end_time': endTime,
+      'subject': subject,
+      'lecturer': lecturer,
+      'student_group': studentGroup,
+    };
+  }
 }
