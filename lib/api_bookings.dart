@@ -5,6 +5,7 @@ import 'package:assessment/models/booking.dart';
 import 'package:assessment/services/booking_service.dart';
 import 'package:assessment/booking_detail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:intl/intl.dart';
 
 class ApiBookingsScreen extends StatefulWidget {
   const ApiBookingsScreen({super.key, required this.title});
@@ -12,7 +13,7 @@ class ApiBookingsScreen extends StatefulWidget {
   final String title;
 
   @override
-  _ApiBookingsScreenState createState() => _ApiBookingsScreenState();
+  State<ApiBookingsScreen> createState() => _ApiBookingsScreenState();
 }
 
 class _ApiBookingsScreenState extends State<ApiBookingsScreen> {
@@ -21,6 +22,7 @@ class _ApiBookingsScreenState extends State<ApiBookingsScreen> {
   late final http.Client _client;
   late final BookingCacheService _cacheService;
   bool _isRefreshing = false;
+  DateTime? _lastUpdated;
 
 
   @override
@@ -36,13 +38,14 @@ class _ApiBookingsScreenState extends State<ApiBookingsScreen> {
   }
 
   Future<List<Booking>> _loadBookings() async {
-    var cachedBookings = await _cacheService.loadBookings();
-    if (cachedBookings != null) {
-      return cachedBookings;
+    var cachedData = await _cacheService.loadCache();
+    if (cachedData != null) {
+      _lastUpdated = cachedData.lastUpdated;
+      return cachedData.bookings;
     }
 
     final apiBookings = await _bookingService.fetchBookings();
-    await _cacheService.saveBookings(apiBookings);
+    _lastUpdated = await _cacheService.saveCache(apiBookings);
     return apiBookings;
   }
 
@@ -57,8 +60,9 @@ class _ApiBookingsScreenState extends State<ApiBookingsScreen> {
 
       try {
         //Update local cache with the latest booking data
-        await _cacheService.saveBookings(apiBookings);
+        _lastUpdated = await _cacheService.saveCache(apiBookings);
       } catch (e) {
+        _lastUpdated = null;
         //Caching failure will not prevent fresh API data from being displayed
         debugPrint('Failed to cache bookings: $e');
       }
@@ -67,9 +71,10 @@ class _ApiBookingsScreenState extends State<ApiBookingsScreen> {
 
     } catch (e) {
       //If API request fails, attempt to recover using cached data
-      final cachedBookings = await _cacheService.loadBookings();
+      final cachedData = await _cacheService.loadCache();
 
-      if (cachedBookings != null) {
+      if (cachedData != null) {
+        _lastUpdated = cachedData.lastUpdated;
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
@@ -78,7 +83,7 @@ class _ApiBookingsScreenState extends State<ApiBookingsScreen> {
           );
         }
 
-        return cachedBookings;
+        return cachedData.bookings;
       }
       //No cached data available, propagate the original exception
       rethrow;
@@ -99,6 +104,12 @@ class _ApiBookingsScreenState extends State<ApiBookingsScreen> {
     setState(() {
       _bookingsFuture = refreshFuture;
     });
+  }
+
+  String _formatTimestamp(DateTime timestamp) {
+    final localTime = timestamp.toLocal();
+    //uses intl package for custom datetime formatting
+    return DateFormat('dd MMM yyyy, HH:mm').format(localTime);
   }
 
   @override
@@ -141,35 +152,52 @@ class _ApiBookingsScreenState extends State<ApiBookingsScreen> {
             );
           }
 
-          return ListView.builder(
-            itemCount: bookings.length,
-            itemBuilder: (context, index) {
-            final booking = bookings[index];
-
-              return ListTile(
-                title: Text(booking.subject),
-                subtitle: Text(
-                  '${booking.room} | '
-                  '${booking.date} | ' 
-                  '${booking.startTime} - ${booking.endTime}',
+          return Column(
+            children: [
+              //Collection-if: 
+              //conditionally include widget in the children list (no curly braces needed)
+              if(_lastUpdated != null)
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Text(
+                    // ! asserts that _lastUpdated is non-null
+                    'Last updated: ${_formatTimestamp(_lastUpdated!)}'
+                  )
                 ),
-                leading: Icon(Icons.calendar_today_outlined),
-                trailing: Icon(Icons.arrow_forward_ios),
 
-                onTap: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => BookingDetailScreen(
-                        booking: booking,
+              Expanded(
+                child: ListView.builder(
+                  itemCount: bookings.length,
+                  itemBuilder: (context, index) {
+                  final booking = bookings[index];
+
+                    return ListTile(
+                      title: Text(booking.subject),
+                      subtitle: Text(
+                        '${booking.room} | '
+                        '${booking.date} | ' 
+                        '${booking.startTime} - ${booking.endTime}',
                       ),
-                    ),
-                  );
-                }
+                      leading: Icon(Icons.calendar_today_outlined),
+                      trailing: Icon(Icons.arrow_forward_ios),
 
-              );
-            }
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => BookingDetailScreen(
+                              booking: booking,
+                            ),
+                          ),
+                        );
+                      }
+                    );
+                  }
+                )
+              )
+            ],
           );
+
         }
       )
     );

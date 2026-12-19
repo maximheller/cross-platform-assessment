@@ -16,6 +16,9 @@ void main() async {
 
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 
+  //Clear old booking cache
+  // await SharedPreferencesAsync().remove('cached_bookings');
+
   runApp(const MyApp());
 }
 

@@ -1,20 +1,21 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:assessment/services/booking_cache_service.dart';
-import 'package:shared_preferences_platform_interface/types.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 import 'package:assessment/models/booking.dart';
 
+//test names may be slightly innacurate because lastUpdated functionality was added
+
 void main () {
-  test('loadBookings returns null when cache is empty', () async {
+  test('loadCache returns null when cache is empty', () async {
     // Arrange
     SharedPreferencesAsyncPlatform.instance = InMemorySharedPreferencesAsync.empty();
     final prefs = SharedPreferencesAsync();
     final cacheService = BookingCacheService(prefs: prefs);
 
     // Act
-    final loadedBookings = await cacheService.loadBookings();
+    final loadedBookings = await cacheService.loadCache();
 
     // Assert
     expect(loadedBookings, isNull);
@@ -42,22 +43,26 @@ void main () {
     ];
 
     // Act
-    await cacheService.saveBookings(bookings);
-    final loadedBookings = await cacheService.loadBookings();
+    final savedAt = await cacheService.saveCache(bookings);
+    final loadedCache = await cacheService.loadCache();
 
     // Assert
-    expect(loadedBookings, isNotNull);
-    expect(loadedBookings!.length, 1);
-    expect(loadedBookings[0].id, 1);
-    expect(loadedBookings[0].date, '2026-11-09');
-    expect(loadedBookings[0].dayOfWeek, 'Monday');
-    expect(loadedBookings[0].room, 'CM006');
-    expect(loadedBookings[0].period, 2);
-    expect(loadedBookings[0].startTime, '10:00');
-    expect(loadedBookings[0].endTime, '11:00');
-    expect(loadedBookings[0].subject, 'Cross Platform Development');
-    expect(loadedBookings[0].lecturer, 'Prof. Smith');
-    expect(loadedBookings[0].studentGroup, 'CO2404-A');
+    expect(loadedCache, isNotNull);
+    final restoredCache = loadedCache!;
+
+    expect(restoredCache.bookings.length, 1);
+    expect(restoredCache.bookings[0].id, 1);
+    expect(restoredCache.bookings[0].date, '2026-11-09');
+    expect(restoredCache.bookings[0].dayOfWeek, 'Monday');
+    expect(restoredCache.bookings[0].room, 'CM006');
+    expect(restoredCache.bookings[0].period, 2);
+    expect(restoredCache.bookings[0].startTime, '10:00');
+    expect(restoredCache.bookings[0].endTime, '11:00');
+    expect(restoredCache.bookings[0].subject, 'Cross Platform Development');
+    expect(restoredCache.bookings[0].lecturer, 'Prof. Smith');
+    expect(restoredCache.bookings[0].studentGroup, 'CO2404-A');
+
+    expect(restoredCache.lastUpdated, savedAt);
   });
 
   test('loadBookings returns empty list when empty list was saved', () async {
@@ -69,12 +74,12 @@ void main () {
     const List<Booking> emptyListOfBookings = [];
 
     // Act
-    await cacheService.saveBookings(emptyListOfBookings);
-    final loadedEmptyList = await cacheService.loadBookings();
+    await cacheService.saveCache(emptyListOfBookings);
+    final loadedEmptyList = await cacheService.loadCache();
 
     // Assert
     expect(loadedEmptyList, isNotNull);
-    expect(loadedEmptyList, isEmpty);
+    expect(loadedEmptyList!.bookings, isEmpty);
   });
 
 }

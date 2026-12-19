@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:assessment/models/booking.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:assessment/models/cached_bookings.dart';
 
 class BookingCacheService {
   final SharedPreferencesAsync _prefs;
@@ -9,33 +10,36 @@ class BookingCacheService {
 
   //: _prefs = prefs is an initializer list
   //Reason for it: Inject SharedPreferences while keeping the field private.
+  //this is deliberate, the lint here can be ignored  (lint can also be supressed)
   BookingCacheService({
     required SharedPreferencesAsync prefs,
   }) : _prefs = prefs;
   
 
-  Future<void> saveBookings(List<Booking> bookings) async {
-    final bookingsJson = bookings
-    .map((booking) => booking.toJson())
-    .toList();
+  Future<DateTime> saveCache(List<Booking> bookings) async {
+    final cachedBookings = CachedBookings(
+      //.toUtc() is also used in toJson(), might seem redundant but still ensures consistency
+      lastUpdated: DateTime.now().toUtc(),
+      bookings: bookings
+    );
 
-    final jsonString = jsonEncode(bookingsJson);
+    final jsonString = jsonEncode(cachedBookings.toJson());
     
     await _prefs.setString(_bookingsKey, jsonString);
+
+    return cachedBookings.lastUpdated;
   }
 
-  Future<List<Booking>?> loadBookings() async {
+  Future<CachedBookings?> loadCache() async {
     final savedBookings = await _prefs.getString(_bookingsKey);
     if(savedBookings == null) {
       return null;
     }
 
-    final List<dynamic> decodedBookings = jsonDecode(savedBookings);
+    final Map<String, dynamic> decodedCache = jsonDecode(savedBookings);
 
-    final List<Booking> bookingsFromCache = decodedBookings
-    .map((item) => Booking.fromJson(item as Map<String, dynamic>))
-    .toList();
-
+    final bookingsFromCache = CachedBookings.fromJson(decodedCache);
+    
     return bookingsFromCache;
   }
 
