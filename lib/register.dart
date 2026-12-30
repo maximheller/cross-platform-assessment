@@ -17,6 +17,8 @@ class RegisterScreenTab extends State<RegisterScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
+  final _studentIdController = TextEditingController();
+
 
   bool _isLoading = false;
   String? _errorMessage;
@@ -36,6 +38,24 @@ class RegisterScreenTab extends State<RegisterScreen> {
         _emailController.text.trim(),
         _passwordController.text,
       );
+
+      final studentId = _studentIdController.text.trim();
+
+      if(studentId.isNotEmpty) {
+        try {
+          await AuthService.instance.saveStudentId(studentId);
+        } on FirebaseException catch (e) {
+          debugPrint('Student ID save failed: ${e.code}');
+
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Account created, but student ID could not be saved.'),
+              ),
+            );
+          }
+        }
+      }
 
       //Registration successful
       if(!mounted) return;
@@ -65,6 +85,7 @@ class RegisterScreenTab extends State<RegisterScreen> {
     _emailController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
+    _studentIdController.dispose();
     super.dispose();
   }
 
@@ -129,6 +150,19 @@ class RegisterScreenTab extends State<RegisterScreen> {
                     }
                     return null;
                   },
+                ),
+
+                const SizedBox(height: 16),
+
+                TextFormField(
+                  controller: _studentIdController,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'Student ID (optional)',
+                    helperText: 'The student ID can be added and modified later',
+                    //wrap helperText on smaller screens
+                    helperMaxLines: 2,
+                  ),
                 ),
 
                 const SizedBox(height: 16),
