@@ -6,6 +6,7 @@ import 'package:assessment/services/booking_service.dart';
 import 'package:assessment/booking_detail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:intl/intl.dart';
+import 'package:assessment/auth/auth_service.dart';
 
 class ApiBookingsScreen extends StatefulWidget {
   const ApiBookingsScreen({super.key, required this.title});
@@ -37,7 +38,27 @@ class _ApiBookingsScreenState extends State<ApiBookingsScreen> {
     _bookingsFuture = _loadBookings();
   }
 
+  Future<void> _checkAccess() async {
+    final user = AuthService.instance.currentUser;
+
+    if (user == null) {
+      throw StateError('Log in first');
+    }
+
+    final studentId = await AuthService.instance.loadStudentId();
+
+    if (!mounted || AuthService.instance.currentUser?.uid != user.uid) {
+      throw StateError('User session changed');
+    }
+
+    if (studentId == null || studentId.trim().isEmpty) {
+      throw StateError('Add a student ID');
+    }
+  }
+
   Future<List<Booking>> _loadBookings() async {
+    await _checkAccess();
+
     var cachedData = await _cacheService.loadCache();
     if (cachedData != null) {
       _lastUpdated = cachedData.lastUpdated;
@@ -51,6 +72,8 @@ class _ApiBookingsScreenState extends State<ApiBookingsScreen> {
 
 
   Future<List<Booking>> _refreshBookings() async {
+    await _checkAccess();
+
     setState(() {
       _isRefreshing = true;
     });
@@ -140,11 +163,26 @@ class _ApiBookingsScreenState extends State<ApiBookingsScreen> {
               child: CircularProgressIndicator(),
             );
           }
-          if(snapshot.hasError) {
-            return const Center(
-              child: Text('Failed to load bookings')
+
+          if (snapshot.hasError) {
+
+            // snapshot.error is stored in a local variable so dart can promote its type
+            // from Object? to StateError after the "is StateError" check
+            // Without it, accessing error.message would require an explicit cast ("as")
+            final error = snapshot.error;
+            String message = 'Failed to load bookings';
+
+            if (error is StateError &&
+                (error.message == 'Log in first' ||
+                error.message == 'Add a student ID')) {
+              message = error.message;
+            }
+
+            return Center(
+              child: Text(message),
             );
           }
+
           final bookings = snapshot.data;
           if(bookings == null || bookings.isEmpty) {
             return const Center(

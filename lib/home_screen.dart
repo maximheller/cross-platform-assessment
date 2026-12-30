@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:assessment/auth/auth_service.dart';
+import 'package:flutter/foundation.dart';
 
 class MyHomePage extends StatefulWidget {
   const MyHomePage({super.key, required this.title});
@@ -47,12 +49,95 @@ class _MyHomePageState extends State<MyHomePage> {
               },
               child: const Text('View Static Room Bookings')
             ),
+
             ElevatedButton(
-              onPressed: () {
+              onPressed: () async {
+                if (AuthService.instance.currentUser == null) {
+                  showDialog<void>(
+                    context: context,
+                    builder: (dialogContext) => AlertDialog(
+                      title: const Text('Log in first'),
+                      content: const Text('Please log in to view API bookings.'),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(dialogContext),
+                          child: const Text('Cancel'),
+                        ),
+                        TextButton(
+                          onPressed: () {
+                            Navigator.pop(dialogContext);
+                            Navigator.pushNamed(context, '/account');
+                          },
+                          child: const Text('Take me to login'),
+                        ),
+                      ],
+                    ),
+                  );
+                  return;
+                }
+
+                final userId = AuthService.instance.currentUser!.uid;
+                String? studentId;
+
+                try {
+                  studentId = await AuthService.instance.loadStudentId();
+                } catch (e) {
+                  if (!context.mounted) return;
+
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Unable to check student ID. Please try again.'),
+                    ),
+                  );
+                  return;
+                }
+
+                if (!context.mounted) return;
+                
+                //Return if the user changed while loading
+                if (AuthService.instance.currentUser?.uid != userId) return;
+
+                if (studentId == null || studentId.trim().isEmpty) {
+                  showDialog<void>(
+                    context: context,
+                    builder: (dialogContext) => AlertDialog(
+                      title: const Text('Add a student ID'),
+                      content: const Text(
+                        'Please add a student ID to your profile to view API bookings.',
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(dialogContext),
+                          child: const Text('Cancel'),
+                        ),
+                        TextButton(
+                          onPressed: () {
+                            Navigator.pop(dialogContext);
+                            Navigator.pushNamed(context, '/account');
+                          },
+                          child: const Text('Take me to profile'),
+                        ),
+                      ],
+                    ),
+                  );
+                  return;
+                }
+
                 Navigator.pushNamed(context, '/api_bookings');
               },
-              child: const Text('View API Room Bookings')
-            )
+              child: const Text('View API Room Bookings'),
+            ),
+
+            // Button for testing direct API bookings navigation (not needing login or student Id)
+            if (kDebugMode)
+              ElevatedButton(
+                onPressed: () {
+                  Navigator.pushNamed(context, '/api_bookings');
+                },
+                child: const Text('View API Room Bookings (bypass)')
+              ),
+
+
           ],
         ),
       ),
