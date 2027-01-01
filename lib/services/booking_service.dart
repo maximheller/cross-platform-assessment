@@ -1,18 +1,18 @@
 import 'package:http/http.dart' as http;
 import 'package:assessment/models/booking.dart';
 import 'dart:convert';
-import 'package:assessment/config/app_config.dart';
 
 class BookingService {
   final http.Client client;
 
   BookingService({required this.client});
 
-  Future<List<Booking>> fetchBookings() async {
+  Future<List<Booking>> fetchBookings({required String studentId}) async {
+
     final url = Uri.https(
       'co2404-api.onrender.com',
       '/bookings',
-      {'student_id': AppConfig.studentId},
+      {'student_id': studentId},
     );
 
     final response = await client.get(url);

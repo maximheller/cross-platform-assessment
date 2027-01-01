@@ -3,6 +3,8 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:assessment/services/booking_service.dart';
 
+const testStudentId = '12345';
+
 void main() {
   test('fetchBookings throws exception when API request fails', () async {
     // Arrange
@@ -13,7 +15,7 @@ void main() {
     final service = BookingService(client: client);
 
     // Act and Assert
-    await expectLater(service.fetchBookings(), throwsException);
+    await expectLater(service.fetchBookings(studentId: testStudentId), throwsException);
 
     client.close();
   });
@@ -26,7 +28,7 @@ void main() {
 
   final service = BookingService(client: client);
 
-  final bookings = await service.fetchBookings();
+  final bookings = await service.fetchBookings(studentId: testStudentId);
 
   // Act and Assert
   expect(bookings, isEmpty);
@@ -61,7 +63,7 @@ void main() {
   final service = BookingService(client: client);
 
   // Act
-  final bookings = await service.fetchBookings();
+  final bookings = await service.fetchBookings(studentId: testStudentId);
 
   // Assert
   expect(bookings.length, 1);
@@ -76,4 +78,23 @@ void main() {
   expect(bookings[0].lecturer, 'Prof. Smith');
   expect(bookings[0].studentGroup, 'CO2404-A');
   });
+
+  test('fetchBookings sends the student ID to the API', () async {
+    //Arrange
+    const studentId = '12345678';
+
+    final client = MockClient((request) async {
+      //Assert
+      expect(request.url.queryParameters['student_id'], studentId);
+
+      return http.Response('[]', 200);
+    });
+
+    addTearDown(client.close);
+
+    final service = BookingService(client: client);
+
+    //Act
+    await service.fetchBookings(studentId: studentId);
+  }); 
 }

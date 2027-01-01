@@ -7,6 +7,8 @@ import 'package:assessment/models/booking.dart';
 
 //test names may be slightly innacurate because lastUpdated functionality was added
 
+const testUid = 'test-user-123';
+
 void main () {
   test('loadCache returns null when cache is empty', () async {
     // Arrange
@@ -15,7 +17,7 @@ void main () {
     final cacheService = BookingCacheService(prefs: prefs);
 
     // Act
-    final loadedBookings = await cacheService.loadCache();
+    final loadedBookings = await cacheService.loadCache(testUid);
 
     // Assert
     expect(loadedBookings, isNull);
@@ -43,8 +45,8 @@ void main () {
     ];
 
     // Act
-    final savedAt = await cacheService.saveCache(bookings);
-    final loadedCache = await cacheService.loadCache();
+    final savedAt = await cacheService.saveCache(testUid, bookings);
+    final loadedCache = await cacheService.loadCache(testUid);
 
     // Assert
     expect(loadedCache, isNotNull);
@@ -74,12 +76,32 @@ void main () {
     const List<Booking> emptyListOfBookings = [];
 
     // Act
-    await cacheService.saveCache(emptyListOfBookings);
-    final loadedEmptyList = await cacheService.loadCache();
+    await cacheService.saveCache(testUid, emptyListOfBookings);
+    final loadedEmptyList = await cacheService.loadCache(testUid);
 
     // Assert
     expect(loadedEmptyList, isNotNull);
     expect(loadedEmptyList!.bookings, isEmpty);
+  });
+
+
+  test('cached bookings are seperated by Firebase UID', () async {
+    //Arrange
+    final service = BookingCacheService(prefs: SharedPreferencesAsync());
+
+    const userIdA = 'test-account-A';
+    const userIdB = 'test-account-B';
+
+    //Act
+    await service.saveCache(userIdA, []);
+    
+    final cacheA = await service.loadCache(userIdA);
+    final cacheB = await service.loadCache(userIdB);
+
+    //Assert
+    expect(cacheA, isNotNull);
+    expect(cacheB, isNull);
+
   });
 
 }

@@ -6,7 +6,8 @@ import 'package:assessment/models/cached_bookings.dart';
 
 class BookingCacheService {
   final SharedPreferencesAsync _prefs;
-  static const String _bookingsKey = 'cached_bookings';
+  //seperate cache key for each firebase UID
+  static String _bookingsKeyForUser(String uid) => 'cached_bookings_$uid';
 
   //: _prefs = prefs is an initializer list
   //Reason for it: Inject SharedPreferences while keeping the field private.
@@ -16,7 +17,7 @@ class BookingCacheService {
   }) : _prefs = prefs;
   
 
-  Future<DateTime> saveCache(List<Booking> bookings) async {
+  Future<DateTime> saveCache(String uid, List<Booking> bookings) async {
     final cachedBookings = CachedBookings(
       //.toUtc() is also used in toJson(), might seem redundant but still ensures consistency
       lastUpdated: DateTime.now().toUtc(),
@@ -25,13 +26,13 @@ class BookingCacheService {
 
     final jsonString = jsonEncode(cachedBookings.toJson());
     
-    await _prefs.setString(_bookingsKey, jsonString);
+    await _prefs.setString(_bookingsKeyForUser(uid), jsonString);
 
     return cachedBookings.lastUpdated;
   }
 
-  Future<CachedBookings?> loadCache() async {
-    final savedBookings = await _prefs.getString(_bookingsKey);
+  Future<CachedBookings?> loadCache(String uid) async {
+    final savedBookings = await _prefs.getString(_bookingsKeyForUser(uid));
     if(savedBookings == null) {
       return null;
     }

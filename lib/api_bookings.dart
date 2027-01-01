@@ -7,6 +7,8 @@ import 'package:assessment/booking_detail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:intl/intl.dart';
 import 'package:assessment/auth/auth_service.dart';
+import 'dart:async';
+import 'package:firebase_auth/firebase_auth.dart';
 
 class ApiBookingsScreen extends StatefulWidget {
   const ApiBookingsScreen({super.key, required this.title});
@@ -24,11 +26,24 @@ class _ApiBookingsScreenState extends State<ApiBookingsScreen> {
   late final BookingCacheService _cacheService;
   bool _isRefreshing = false;
   DateTime? _lastUpdated;
+  late final String? _screenUid;
+  late final StreamSubscription<User?> _authSubscription;
 
 
   @override
   void initState() {
     super.initState();
+    //_screenUid holds the firebase user that was signed in when the screen was opened
+    _screenUid = AuthService.instance.currentUser?.uid;
+
+    //listen to authStateChanges, and check whether the signed in user changed
+    _authSubscription = AuthService.instance.authStateChanges.listen((user) {
+      if (!mounted || user?.uid == _screenUid) return;
+
+      //return home
+      Navigator.of(context).popUntil((route) => route.isFirst);
+    });
+
     _client = http.Client();
     _bookingService = BookingService(
       client: _client
@@ -38,7 +53,9 @@ class _ApiBookingsScreenState extends State<ApiBookingsScreen> {
     _bookingsFuture = _loadBookings();
   }
 
-  Future<void> _checkAccess() async {
+  //named record
+  //(allows the function to return multiple values together, without creating a seperate class)
+  Future<({String uid, String studentId})> _checkAccess() async {
     final user = AuthService.instance.currentUser;
 
     if (user == null) {
@@ -54,47 +71,77 @@ class _ApiBookingsScreenState extends State<ApiBookingsScreen> {
     if (studentId == null || studentId.trim().isEmpty) {
       throw StateError('Add a student ID');
     }
+
+    return (uid: user.uid, studentId: studentId);
   }
 
-  Future<List<Booking>> _loadBookings() async {
-    await _checkAccess();
+  //throw error if the screen was removed or the account changed
+  void _ensureSameAccount(String uid) {
+    if(!mounted || AuthService.instance.currentUser?.uid != uid) {
+      throw StateError('User session changed');
+    }
+  }
 
-    var cachedData = await _cacheService.loadCache();
+  //calling _ensureSameAccount() 3 times may not be optimal
+  Future<List<Booking>> _loadBookings() async {
+    final access = await _checkAccess();
+    final uid = access.uid;
+    final studentId = access.studentId;
+
+    var cachedData = await _cacheService.loadCache(uid);
+    _ensureSameAccount(uid);
     if (cachedData != null) {
       _lastUpdated = cachedData.lastUpdated;
       return cachedData.bookings;
     }
 
-    final apiBookings = await _bookingService.fetchBookings();
-    _lastUpdated = await _cacheService.saveCache(apiBookings);
+    final apiBookings = await _bookingService.fetchBookings(studentId: studentId);
+    _ensureSameAccount(uid);
+
+    //the timestamp should only be updated if the same account is still logged in
+    final savedAt = await _cacheService.saveCache(uid, apiBookings);
+    _ensureSameAccount(uid);
+    _lastUpdated = savedAt;
+
     return apiBookings;
   }
 
-
   Future<List<Booking>> _refreshBookings() async {
-    await _checkAccess();
+    final access = await _checkAccess();
+    final uid = access.uid;
+    final studentId = access.studentId;
 
     setState(() {
       _isRefreshing = true;
     });
 
     try {
-      final apiBookings = await _bookingService.fetchBookings();
+      final apiBookings = await _bookingService.fetchBookings(studentId: studentId);
+
+      _ensureSameAccount(uid);
+      DateTime? savedAt;
 
       try {
         //Update local cache with the latest booking data
-        _lastUpdated = await _cacheService.saveCache(apiBookings);
+        savedAt = await _cacheService.saveCache(uid, apiBookings);
       } catch (e) {
-        _lastUpdated = null;
         //Caching failure will not prevent fresh API data from being displayed
         debugPrint('Failed to cache bookings: $e');
       }
 
+      //the timestamp should only be updated if the same account is still logged in
+      _ensureSameAccount(uid);
+      _lastUpdated = savedAt;
+
       return apiBookings;
 
     } catch (e) {
+      _ensureSameAccount(uid);
+
       //If API request fails, attempt to recover using cached data
-      final cachedData = await _cacheService.loadCache();
+      final cachedData = await _cacheService.loadCache(uid);
+
+      _ensureSameAccount(uid);
 
       if (cachedData != null) {
         _lastUpdated = cachedData.lastUpdated;
@@ -137,6 +184,7 @@ class _ApiBookingsScreenState extends State<ApiBookingsScreen> {
 
   @override
   void dispose() {
+    _authSubscription.cancel();
     _client.close();
     super.dispose();
   }
